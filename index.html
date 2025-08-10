@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Pong Game - 100 Levels</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #000;
+            color: #fff;
+            overflow: hidden;
+            perspective: 1000px;
+        }
+
+        .game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transform-style: preserve-3d;
+        }
+
+        .game-field {
+            width: 800px;
+            height: 500px;
+            position: relative;
+            background: linear-gradient(45deg, #111, #222);
+            border: 2px solid #0ff;
+            border-radius: 10px;
+            transform: rotateX(15deg);
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+        }
+
+        .paddle {
+            position: absolute;
+            width: 15px;
+            height: 100px;
+            background: linear-gradient(to bottom, #0ff, #088);
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.7);
+            transition: top 0.1s ease-out;
+        }
+
+        .paddle-left {
+            left: 20px;
+        }
+
+        .paddle-right {
+            right: 20px;
+        }
+
+        .ball {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, #fff, #0ff);
+            border-radius: 50%;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.9);
+            transition: all 0.05s linear;
+        }
+
+        .center-line {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            width: 2px;
+            height: 100%;
+            background: repeating-linear-gradient(
+                to bottom,
+                #0ff,
+                #0ff 10px,
+                transparent 10px,
+                transparent 20px
+            );
+            transform: translateX(-50%);
+        }
+
+        /* HUD Elements */
+        .hud-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Core Player Status */
+        .health-bar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 200px;
+            height: 20px;
+            background: rgba(255, 0, 0, 0.3);
+            border: 1px solid #f00;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(to right, #f00, #ff0);
+            width: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .health-number {
+            position: absolute;
+            top: 20px;
+            left: 230px;
+            font-size: 16px;
+            color: #0ff;
+        }
+
+        .stamina-bar {
+            position: absolute;
+            top: 50px;
+            left: 20px;
+            width: 200px;
+            height: 20px;
+            background: rgba(0, 255, 0, 0.3);
+            border: 1px solid #0f0;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .stamina-fill {
+            height: 100%;
+            background: linear-gradient(to right, #0f0, #ff0);
+            width: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .xp-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 300px;
+            height: 20px;
+            background: rgba(128, 0, 255, 0.3);
+            border: 1px solid #80f;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .xp-fill {
+            height: 100%;
+            background: linear-gradient(to right, #80f, #f0f);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .level-indicator {
+            position: absolute;
+            bottom: 50px;
+            left: 20px;
+            font-size: 18px;
+            color: #f0f;
+        }
+
+        .currency-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 18px;
+            color: #ff0;
+        }
+
+        /* Combat & Action */
+        .ammo-counter {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            font-size: 18px;
+            color: #f80;
+        }
+
+        .ability-icons {
+            position: absolute;
+            bottom: 80px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .ability-icon {
+            width: 40px;
+            height: 40px;
+            background: rgba(0, 128, 255, 0.5);
+            border: 2px solid #08f;
+            border-radius: 5px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+        }
+
+        .cooldown-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 3px;
+            transform-origin: bottom;
+            transition: transform 0.1s linear;
+        }
+
+        /* Navigation & Objectives */
+        .minimap {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 150px;
+            height: 150px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #0ff;
+            border-radius: 5px;
+        }
+
+        .objective-marker {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            color: #ff0;
+            text-shadow: 0 0 10px rgba(255, 255, 0, 0.7);
+        }
+
+        .objective-text {
+            position: absolute;
+            top: 180px;
+            right: 20px;
+            width: 150px;
+            text-align: center;
+            font-size: 14px;
+            color: #ff0;
+        }
+
+        /* Game State & System */
+        .score-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            color: #0ff;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.7);
+            pointer-events: none;
+        }
+
+        .time-limit {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 24px;
+            color: #f0f;
+        }
+
+        .notification-feed {
+            position: absolute;
+            top: 50%;
+            right: 20px;
+            width: 250px;
+            max-height: 200px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .notification {
+            background: rgba(0, 0, 0, 0.7);
+            border-left: 3px solid #0ff;
+            padding: 5px 10px;
+            font-size: 14px;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* Modern & Advanced */
+        .diegetic-ui {
+            position: absolute;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 50px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #0ff;
+            border-radius: 25px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            color: #0ff;
+        }
+
+        /* Game Menu */
+        .game-menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .menu-title {
+            font-size: 48px;
+            margin-bottom: 30px;
+            color: #0ff;
+            text-shadow: 0 0 20px rgba(0, 255, 255, 0.7);
+        }
+
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .menu-button {
+            padding: 10px 30px;
+            background: rgba(0, 128, 255, 0.3);
+            border: 2px solid #08f;
+            border-radius: 5px;
+            color: #fff;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .menu-button:hover {
+            background: rgba(0, 128, 255, 0.5);
+            box-shadow: 0 0 15px rgba(0, 128, 255, 0.7);
+        }
+
+        /* Level Selection */
+        .level-selection {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            overflow-y: auto;
+        }
+
+        .level-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 10px;
+            max-width: 800px;
+            margin: 20px;
+        }
+
+        .level-button {
+            width: 60px;
+            height: 60px;
+            background: rgba(0, 128, 255, 0.3);
+            border: 2px solid #08f;
+            border-radius: 5px;
+            color: #fff;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .level-button:hover {
+            background: rgba(0, 128, 255, 0.5);
+            box-shadow: 0 0 15px rgba(0, 128, 255, 0.7);
+        }
+
+        .level-button.completed {
+            background: rgba(0, 255, 0, 0.3);
+            border-color: #0f0;
+        }
+
+        .level-button.locked {
+            background: rgba(255, 0, 0, 0.3);
+            border-color: #f00;
+            cursor: not-allowed;
+        }
+
+        /* AI Verbalization */
+        .ai-voice {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 500px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #0ff;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 16px;
+            color: #0ff;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .ai-voice.active {
+            opacity: 1;
+        }
+
+        /* Accessibility Options */
+        .accessibility-menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .accessibility-options {
+            width: 400px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #0ff;
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .accessibility-option {
+            margin: 15px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .accessibility-option label {
+            font-size: 16px;
+            color: #0ff;
+        }
+
+        .accessibility-option input[type="range"] {
+            width: 150px;
+        }
+
+        .accessibility-option input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+        }
+
+        /* Pause Menu */
+        .pause-menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        /* Hidden elements */
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-field" id="gameField">
+            <div class="center-line"></div>
+            <div class="paddle paddle-left" id="paddleLeft"></div>
+            <div class="paddle paddle-right" id="paddleRight"></div>
+            <div class="ball" id="ball"></div>
+        </div>
+
+        <!-- HUD Elements -->
+        <div class="hud-container">
+            <!-- Core Player Status -->
+            <div class="health-bar">
+                <div class="health-fill" id="healthFill"></div>
+            </div>
+            <div class="health-number" id="healthNumber">100/100</div>
+            
+            <div class="stamina-bar">
+                <div class="stamina-fill" id="staminaFill"></div>
+            </div>
+            
+            <div class="xp-bar">
+                <div class="xp-fill" id="xpFill"></div>
+            </div>
+            <div class="level-indicator" id="levelIndicator">Level: 1</div>
+            <div class="currency-display" id="currencyDisplay">Coins: 0</div>
+
+            <!-- Combat & Action -->
+            <div class="ammo-counter" id="ammoCounter">Power: 100%</div>
+            <div class="ability-icons">
+                <div class="ability-icon" id="ability1">
+                    <span>⚡</span>
+                    <div class="cooldown-overlay" id="cooldown1"></div>
+                </div>
+                <div class="ability-icon" id="ability2">
+                    <span>🛡️</span>
+                    <div class="cooldown-overlay" id="cooldown2"></div>
+                </div>
+                <div class="ability-icon" id="ability3">
+                    <span>🔥</span>
+                    <div class="cooldown-overlay" id="cooldown3"></div>
+                </div>
+            </div>
+
+            <!-- Navigation & Objectives -->
+            <div class="minimap" id="minimap"></div>
+            <div class="objective-marker" id="objectiveMarker">★</div>
+            <div class="objective-text" id="objectiveText">Score: 0</div>
+
+            <!-- Game State & System -->
+            <div class="score-display" id="scoreDisplay">0 - 0</div>
+            <div class="time-limit" id="timeLimit">Time: 60</div>
+            <div class="notification-feed" id="notificationFeed"></div>
+
+            <!-- Modern & Advanced -->
+            <div class="diegetic-ui" id="diegeticUI">3D PONG</div>
+        </div>
+
+        <!-- AI Verbalization -->
+        <div class="ai-voice" id="aiVoice">Welcome to 3D Pong!</div>
+
+        <!-- Game Menu -->
+        <div class="game-menu" id="gameMenu">
+            <h1 class="menu-title">3D PONG</h1>
+            <div class="menu-buttons">
+                <button class="menu-button" id="startButton">Start Game</button>
+                <button class="menu-button" id="levelSelectButton">Level Select</button>
+                <button class="menu-button" id="accessibilityButton">Accessibility</button>
+                <button class="menu-button" id="optionsButton">Options</button>
+            </div>
+        </div>
+
+        <!-- Level Selection -->
+        <div class="level-selection hidden" id="levelSelection">
+            <h1 class="menu-title">SELECT LEVEL</h1>
+            <div class="level-grid" id="levelGrid"></div>
+            <button class="menu-button" id="backToMenuButton">Back to Menu</button>
+        </div>
+
+        <!-- Accessibility Menu -->
+        <div class="accessibility-menu hidden" id="accessibilityMenu">
+            <h1 class="menu-title">ACCESSIBILITY OPTIONS</h1>
+            <div class="accessibility-options">
+                <div class="accessibility-option">
+                    <label for="soundVolume">Sound Volume</label>
+                    <input type="range" id="soundVolume" min="0" max="100" value="50">
+                </div>
+                <div class="accessibility-option">
+                    <label for="voiceVolume">Voice Volume</label>
+                    <input type="range" id="voiceVolume" min="0" max="100" value="70">
+                </div>
+                <div class="accessibility-option">
+                    <label for="gameSpeed">Game Speed</label>
+                    <input type="range" id="gameSpeed" min="1" max="10" value="5">
+                </div>
+                <div class="accessibility-option">
+                    <label for="aiVoiceEnabled">AI Voice</label>
+                    <input type="checkbox" id="aiVoiceEnabled" checked>
+                </div>
+                <div class="accessibility-option">
+                    <label for="highContrast">High Contrast</label>
+                    <input type="checkbox" id="highContrast">
+                </div>
+                <div class="accessibility-option">
+                    <label for="colorblindMode">Colorblind Mode</label>
+                    <input type="checkbox" id="colorblindMode">
+                </div>
+            </div>
+            <button class="menu-button" id="backFromAccessibilityButton">Back to Menu</button>
+        </div>
+
+        <!-- Pause Menu -->
+        <div class="pause-menu hidden" id="pauseMenu">
+            <h1 class="menu-title">PAUSED</h1>
+            <div class="menu-buttons">
+                <button class="menu-button" id="resumeButton">Resume</button>
+                <button class="menu-button" id="restartButton">Restart</button>
+                <button class="menu-button" id="quitButton">Quit to Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game State
+        const gameState = {
+            currentLevel: 1,
+            playerScore: 0,
+            opponentScore: 0,
+            playerHealth: 100,
+            playerStamina: 100,
+            playerXP: 0,
+            playerLevel: 1,
+            currency: 0,
+            timeRemaining: 60,
+            gameActive: false,
+            gamePaused: false,
+            ballSpeed: 5,
+            ballDirection: { x: 1, y: 1 },
+            paddleSpeed: 8,
+            abilities: {
+                ability1: { cooldown: 0, maxCooldown: 5000, active: false },
+                ability2: { cooldown: 0, maxCooldown: 10000, active: false },
+                ability3: { cooldown: 0, maxCooldown: 15000, active: false }
+            },
+            completedLevels: [],
+            soundEnabled: true,
+            voiceEnabled: true,
+            soundVolume: 0.5,
+            voiceVolume: 0.7,
+            gameSpeed: 5,
+            highContrast: false,
+            colorblindMode: false
+        };
+
+        // DOM Elements
+        const gameField = document.getElementById('gameField');
+        const paddleLeft = document.getElementById('paddleLeft');
+        const paddleRight = document.getElementById('paddleRight');
+        const ball = document.getElementById('ball');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const timeLimit = document.getElementById('timeLimit');
+        const healthFill = document.getElementById('healthFill');
+        const healthNumber = document.getElementById('healthNumber');
+        const staminaFill = document.getElementById('staminaFill');
+        const xpFill = document.getElementById('xpFill');
+        const levelIndicator = document.getElementById('levelIndicator');
+        const currencyDisplay = document.getElementById('currencyDisplay');
+        const ammoCounter = document.getElementById('ammoCounter');
+        const objectiveText = document.getElementById('objectiveText');
+        const notificationFeed = document.getElementById('notificationFeed');
+        const aiVoice = document.getElementById('aiVoice');
+        const gameMenu = document.getElementById('gameMenu');
+        const levelSelection = document.getElementById('levelSelection');
+        const accessibilityMenu = document.getElementById('accessibilityMenu');
+        const pauseMenu = document.getElementById('pauseMenu');
+        const levelGrid = document.getElementById('levelGrid');
+
+        // Audio Context for sound effects
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        // Sound Effects
+        const sounds = {
+            paddleHit: () => {
+                if (!gameState.soundEnabled) return;
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.value = 440;
+                gainNode.gain.value = gameState.soundVolume * 0.3;
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.1);
+            },
+            wallHit: () => {
+                if (!gameState.soundEnabled) return;
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'square';
+                oscillator.frequency.value = 220;
+                gainNode.gain.value = gameState.soundVolume * 0.2;
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.1);
+            },
+            score: () => {
+                if (!gameState.soundEnabled) return;
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.value = 523.25; // C5
+                gainNode.gain.value = gameState.soundVolume * 0.4;
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.2);
+            },
+            levelUp: () => {
+                if (!gameState.soundEnabled) return;
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(523.25, audioContext.currentTime); // C5
+                oscillator.frequency.setValueAtTime(659.25, audioContext.currentTime + 0.1); // E5
+                oscillator.frequency.setValueAtTime(783.99, audioContext.currentTime + 0.2); // G5
+                gainNode.gain.value = gameState.soundVolume * 0.4;
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.3);
+            },
+            abilityUsed: () => {
+                if (!gameState.soundEnabled) return;
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(220, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(880, audioContext.currentTime + 0.2);
+                gainNode.gain.value = gameState.soundVolume * 0.3;
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.2);
+            },
+            gameOver: () => {
+                if (!gameState.soundEnabled) return;
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'triangle';
+                oscillator.frequency.setValueAtTime(440, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(110, audioContext.currentTime + 0.5);
+                gainNode.gain.value = gameState.soundVolume * 0.4;
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.5);
+            }
+        };
+
+        // AI Voice
+        function speak(text) {
+            if (!gameState.voiceEnabled) return;
+            
+            aiVoice.textContent = text;
+            aiVoice.classList.add('active');
+            
+            // Create speech synthesis
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.volume = gameState.voiceVolume;
+            utterance.rate = 1.0;
+            utterance.pitch = 1.0;
+            speechSynthesis.speak(utterance);
+            
+            // Hide after speech completes
+            setTimeout(() => {
+                aiVoice.classList.remove('active');
+            utterance.onend = () => {
+                aiVoice.classList.remove('active');
+            };
+        }, 3000);
+        }
+
+        // Initialize level grid
+        function initializeLevelGrid() {
+            levelGrid.innerHTML = '';
+            
+            for (let i = 1; i <= 100; i++) {
+                const levelButton = document.createElement('button');
+                levelButton.className = 'level-button';
+                levelButton.textContent = i;
+                
+                if (gameState.completedLevels.includes(i)) {
+                    levelButton.classList.add('completed');
+                } else if (i > 1 && !gameState.completedLevels.includes(i - 1)) {
+                    levelButton.classList.add('locked');
+                }
+                
+                levelButton.addEventListener('click', () => {
+                    if (!levelButton.classList.contains('locked')) {
+                        startLevel(i);
+                    }
+                });
+                
+                levelGrid.appendChild(levelButton);
+            }
+        }
+
+        // Start a specific level
+        function startLevel(level) {
+            gameState.currentLevel = level;
+            gameState.playerScore = 0;
+            gameState.opponentScore = 0;
+            gameState.playerHealth = 100;
+            gameState.playerStamina = 100;
+            gameState.timeRemaining = 60 + (level * 10); // More time for higher levels
+            gameState.ballSpeed = 5 + (level * 0.2); // Faster ball for higher levels
+            
+            updateHUD();
+            levelSelection.classList.add('hidden');
+            gameMenu.classList.add('hidden');
+            
+            resetBall();
+            startGame();
+            
+            speak(`Starting level ${level}`);
+            addNotification(`Level ${level} started`);
+        }
+
+        // Start the game
+        function startGame() {
+            gameState.gameActive = true;
+            gameLoop();
+            
+            // Start the timer
+            const timerInterval = setInterval(() => {
+                if (!gameState.gameActive || gameState.gamePaused) {
+                    return;
+                }
+                
+                gameState.timeRemaining--;
+                timeLimit.textContent = `Time: ${gameState.timeRemaining}`;
+                
+                if (gameState.timeRemaining <= 0) {
+                    clearInterval(timerInterval);
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        // Game loop
+        function gameLoop() {
+            if (!gameState.gameActive || gameState.gamePaused) {
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+            
+            // Move the ball
+            const ballRect = ball.getBoundingClientRect();
+            const fieldRect = gameField.getBoundingClientRect();
+            
+            let ballX = parseFloat(ball.style.left) || 400;
+            let ballY = parseFloat(ball.style.top) || 250;
+            
+            ballX += gameState.ballSpeed * gameState.ballDirection.x * (gameState.gameSpeed / 5);
+            ballY += gameState.ballSpeed * gameState.ballDirection.y * (gameState.gameSpeed / 5);
+            
+            // Ball collision with top and bottom walls
+            if (ballY <= 0 || ballY >= fieldRect.height - 20) {
+                gameState.ballDirection.y *= -1;
+                sounds.wallHit();
+            }
+            
+            // Ball collision with paddles
+            const leftPaddleRect = paddleLeft.getBoundingClientRect();
+            const rightPaddleRect = paddleRight.getBoundingClientRect();
+            
+            if (
+                ballX <= leftPaddleRect.right - fieldRect.left &&
+                ballY + 20 >= leftPaddleRect.top - fieldRect.top &&
+                ballY <= leftPaddleRect.bottom - fieldRect.top
+            ) {
+                gameState.ballDirection.x = 1;
+                sounds.paddleHit();
+                addXP(5);
+                
+                // Add some randomness to the bounce
+                gameState.ballDirection.y += (Math.random() - 0.5) * 0.5;
+            }
+            
+            if (
+                ballX + 20 >= rightPaddleRect.left - fieldRect.left &&
+                ballY + 20 >= rightPaddleRect.top - fieldRect.top &&
+                ballY <= rightPaddleRect.bottom - fieldRect.top
+            ) {
+                gameState.ballDirection.x = -1;
+                sounds.paddleHit();
+                
+                // Add some randomness to the bounce
+                gameState.ballDirection.y += (Math.random() - 0.5) * 0.5;
+            }
+            
+            // Ball out of bounds (scoring)
+            if (ballX < 0) {
+                gameState.opponentScore++;
+                sounds.score();
+                updateScore();
+                resetBall();
+                gameState.playerHealth -= 10;
+                updateHealth();
+                
+                if (gameState.playerHealth <= 0) {
+                    endGame();
+                    return;
+                }
+            }
+            
+            if (ballX > fieldRect.width) {
+                gameState.playerScore++;
+                sounds.score();
+                updateScore();
+                resetBall();
+                addXP(10);
+                gameState.currency += 5;
+                updateCurrency();
+                
+                // Check win condition
+                if (gameState.playerScore >= 5 + gameState.currentLevel) {
+                    levelComplete();
+                    return;
+                }
+            }
+            
+            // Update ball position
+            ball.style.left = `${ballX}px`;
+            ball.style.top = `${ballY}px`;
+            
+            // AI opponent movement
+            const aiPaddleY = parseFloat(paddleRight.style.top) || 200;
+            const targetY = ballY - 50; // Center paddle on ball
+            
+            // Add some imperfection to AI based on level
+            const aiImperfection = Math.max(0, 0.3 - (gameState.currentLevel * 0.003));
+            const randomOffset = (Math.random() - 0.5) * 100 * aiImperfection;
+            
+            let newAiPaddleY = aiPaddleY + (targetY + randomOffset - aiPaddleY) * 0.1;
+            newAiPaddleY = Math.max(0, Math.min(fieldRect.height - 100, newAiPaddleY));
+            
+            paddleRight.style.top = `${newAiPaddleY}px`;
+            
+            // Regenerate stamina
+            if (gameState.playerStamina < 100) {
+                gameState.playerStamina = Math.min(100, gameState.playerStamina + 0.05);
+                updateStamina();
+            }
+            
+            // Update ability cooldowns
+            updateAbilityCooldowns();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Reset ball position
+        function resetBall() {
+            const fieldRect = gameField.getBoundingClientRect();
+            ball.style.left = `${fieldRect.width / 2 - 10}px`;
+            ball.style.top = `${fieldRect.height / 2 - 10}px`;
+            
+            // Random direction
+            gameState.ballDirection.x = Math.random() > 0.5 ? 1 : -1;
+            gameState.ballDirection.y = (Math.random() - 0.5) * 2;
+        }
+
+        // Update score display
+        function updateScore() {
+            scoreDisplay.textContent = `${gameState.playerScore} - ${gameState.opponentScore}`;
+            objectiveText.textContent = `Score: ${gameState.playerScore}/${5 + gameState.currentLevel}`;
+        }
+
+        // Update health display
+        function updateHealth() {
+            healthFill.style.width = `${gameState.playerHealth}%`;
+            healthNumber.textContent = `${gameState.playerHealth}/100`;
+        }
+
+        // Update stamina display
+        function updateStamina() {
+            staminaFill.style.width = `${gameState.playerStamina}%`;
+        }
+
+        // Add XP
+        function addXP(amount) {
+            gameState.playerXP += amount;
+            
+            // Check for level up
+            const xpNeeded = gameState.playerLevel * 100;
+            if (gameState.playerXP >= xpNeeded) {
+                gameState.playerXP -= xpNeeded;
+                gameState.playerLevel++;
+                sounds.levelUp();
+                speak(`Level up! You are now level ${gameState.playerLevel}`);
+                addNotification(`Level up! You are now level ${gameState.playerLevel}`);
+            }
+            
+            // Update XP bar
+            const xpPercentage = (gameState.playerXP / xpNeeded) * 100;
+            xpFill.style.width = `${xpPercentage}%`;
+            levelIndicator.textContent = `Level: ${gameState.playerLevel}`;
+        }
+
+        // Update currency display
+        function updateCurrency() {
+            currencyDisplay.textContent = `Coins: ${gameState.currency}`;
+        }
+
+        // Add notification
+        function addNotification(text) {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.textContent = text;
+            notificationFeed.appendChild(notification);
+            
+            // Remove after 5 seconds
+            setTimeout(() => {
+                notification.remove();
+            }, 5000);
+            
+            // Keep only the last 5 notifications
+            while (notificationFeed.children.length > 5) {
+                notificationFeed.removeChild(notificationFeed.firstChild);
+            }
+        }
+
+        // Update ability cooldowns
+        function updateAbilityCooldowns() {
+            Object.keys(gameState.abilities).forEach(ability => {
+                if (gameState.abilities[ability].cooldown > 0) {
+                    gameState.abilities[ability].cooldown -= 16; // Approximate frame time
+                    
+                    const cooldownPercentage = Math.max(0, gameState.abilities[ability].cooldown / gameState.abilities[ability].maxCooldown);
+                    document.getElementById(`cooldown${ability.slice(-1)}`).style.transform = `scaleY(${cooldownPercentage})`;
+                } else {
+                    document.getElementById(`cooldown${ability.slice(-1)}`).style.transform = 'scaleY(0)';
+                }
+            });
+        }
+
+        // Use ability
+        function useAbility(abilityNumber) {
+            const abilityKey = `ability${abilityNumber}`;
+            
+            if (gameState.abilities[abilityKey].cooldown > 0) {
+                return;
+            }
+            
+            gameState.abilities[abilityKey].cooldown = gameState.abilities[abilityKey].maxCooldown;
+            sounds.abilityUsed();
+            
+            switch (abilityNumber) {
+                case 1: // Speed boost
+                    gameState.ballSpeed *= 0.5;
+                    setTimeout(() => {
+                        gameState.ballSpeed *= 2;
+                    }, 3000);
+                    speak("Speed boost activated");
+                    addNotification("Speed boost activated");
+                    break;
+                    
+                case 2: // Shield
+                    gameState.playerHealth = Math.min(100, gameState.playerHealth + 30);
+                    updateHealth();
+                    speak("Shield activated");
+                    addNotification("Shield activated");
+                    break;
+                    
+                case 3: // Power shot
+                    gameState.ballSpeed *= 2;
+                    setTimeout(() => {
+                        gameState.ballSpeed *= 0.5;
+                    }, 2000);
+                    speak("Power shot activated");
+                    addNotification("Power shot activated");
+                    break;
+            }
+        }
+
+        // Level complete
+        function levelComplete() {
+            gameState.gameActive = false;
+            
+            if (!gameState.completedLevels.includes(gameState.currentLevel)) {
+                gameState.completedLevels.push(gameState.currentLevel);
+            }
+            
+            sounds.levelUp();
+            speak(`Level ${gameState.currentLevel} complete!`);
+            addNotification(`Level ${gameState.currentLevel} complete!`);
+            
+            // Show level complete menu
+            setTimeout(() => {
+                if (gameState.currentLevel < 100) {
+                    if (confirm(`Level ${gameState.currentLevel} complete! Start next level?`)) {
+                        startLevel(gameState.currentLevel + 1);
+                    } else {
+                        gameMenu.classList.remove('hidden');
+                    }
+                } else {
+                    alert("Congratulations! You've completed all 100 levels!");
+                    gameMenu.classList.remove('hidden');
+                }
+            }, 1000);
+        }
+
+        // End game
+        function endGame() {
+            gameState.gameActive = false;
+            sounds.gameOver();
+            speak("Game over");
+            addNotification("Game over");
+            
+            setTimeout(() => {
+                if (confirm("Game over! Try again?")) {
+                    startLevel(gameState.currentLevel);
+                } else {
+                    gameMenu.classList.remove('hidden');
+                }
+            }, 1000);
+        }
+
+        // Player controls
+        let mouseY = 250;
+        
+        document.addEventListener('mousemove', (e) => {
+            if (!gameState.gameActive || gameState.gamePaused) return;
+            
+            const fieldRect = gameField.getBoundingClientRect();
+            mouseY = e.clientY - fieldRect.top - 50; // Center paddle on mouse
+            
+            // Constrain to game field
+            mouseY = Math.max(0, Math.min(fieldRect.height - 100, mouseY));
+            
+            paddleLeft.style.top = `${mouseY}px`;
+        });
+
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            if (!gameState.gameActive) return;
+            
+            switch (e.key) {
+                case '1':
+                    useAbility(1);
+                    break;
+                case '2':
+                    useAbility(2);
+                    break;
+                case '3':
+                    useAbility(3);
+                    break;
+                case ' ':
+                case 'Escape':
+                    togglePause();
+                    break;
+            }
+        });
+
+        // Touch controls for mobile
+        gameField.addEventListener('touchmove', (e) => {
+            if (!gameState.gameActive || gameState.gamePaused) return;
+            
+            e.preventDefault();
+            const fieldRect = gameField.getBoundingClientRect();
+            const touch = e.touches[0];
+            mouseY = touch.clientY - fieldRect.top - 50;
+            
+            // Constrain to game field
+            mouseY = Math.max(0, Math.min(fieldRect.height - 100, mouseY));
+            
+            paddleLeft.style.top = `${mouseY}px`;
+        });
+
+        // Toggle pause
+        function togglePause() {
+            if (!gameState.gameActive) return;
+            
+            gameState.gamePaused = !gameState.gamePaused;
+            
+            if (gameState.gamePaused) {
+                pauseMenu.classList.remove('hidden');
+                speak("Game paused");
+            } else {
+                pauseMenu.classList.add('hidden');
+                speak("Game resumed");
+            }
+        }
+
+        // Button event listeners
+        document.getElementById('startButton').addEventListener('click', () => {
+            startLevel(1);
+        });
+
+        document.getElementById('levelSelectButton').addEventListener('click', () => {
+            gameMenu.classList.add('hidden');
+            levelSelection.classList.remove('hidden');
+            initializeLevelGrid();
+        });
+
+        document.getElementById('accessibilityButton').addEventListener('click', () => {
+            gameMenu.classList.add('hidden');
+            accessibilityMenu.classList.remove('hidden');
+        });
+
+        document.getElementById('optionsButton').addEventListener('click', () => {
+            alert('Options menu coming soon!');
+        });
+
+        document.getElementById('backToMenuButton').addEventListener('click', () => {
+            levelSelection.classList.add('hidden');
+            gameMenu.classList.remove('hidden');
+        });
+
+        document.getElementById('backFromAccessibilityButton').addEventListener('click', () => {
+            accessibilityMenu.classList.add('hidden');
+            gameMenu.classList.remove('hidden');
+        });
+
+        document.getElementById('resumeButton').addEventListener('click', () => {
+            togglePause();
+        });
+
+        document.getElementById('restartButton').addEventListener('click', () => {
+            pauseMenu.classList.add('hidden');
+            startLevel(gameState.currentLevel);
+        });
+
+        document.getElementById('quitButton').addEventListener('click', () => {
+            pauseMenu.classList.add('hidden');
+            gameState.gameActive = false;
+            gameMenu.classList.remove('hidden');
+        });
+
+        // Accessibility options
+        document.getElementById('soundVolume').addEventListener('input', (e) => {
+            gameState.soundVolume = e.target.value / 100;
+        });
+
+        document.getElementById('voiceVolume').addEventListener('input', (e) => {
+            gameState.voiceVolume = e.target.value / 100;
+        });
+
+        document.getElementById('gameSpeed').addEventListener('input', (e) => {
+            gameState.gameSpeed = parseInt(e.target.value);
+        });
+
+        document.getElementById('aiVoiceEnabled').addEventListener('change', (e) => {
+            gameState.voiceEnabled = e.target.checked;
+        });
+
+        document.getElementById('highContrast').addEventListener('change', (e) => {
+            gameState.highContrast = e.target.checked;
+            if (gameState.highContrast) {
+                document.body.style.filter = 'contrast(150%)';
+            } else {
+                document.body.style.filter = 'none';
+            }
+        });
+
+        document.getElementById('colorblindMode').addEventListener('change', (e) => {
+            gameState.colorblindMode = e.target.checked;
+            if (gameState.colorblindMode) {
+                // Adjust colors for colorblind players
+                document.documentElement.style.setProperty('--primary-color', '#00f');
+                document.documentElement.style.setProperty('--secondary-color', '#ff0');
+            } else {
+                // Reset colors
+                document.documentElement.style.setProperty('--primary-color', '#0ff');
+                document.documentElement.style.setProperty('--secondary-color', '#f0f');
+            }
+        });
+
+        // Initialize the game
+        function init() {
+            // Load saved game state if available
+            const savedState = localStorage.getItem('pongGameState');
+            if (savedState) {
+                try {
+                    const parsedState = JSON.parse(savedState);
+                    Object.assign(gameState, parsedState);
+                } catch (e) {
+                    console.error('Failed to load saved game state:', e);
+                }
+            }
+            
+            // Initialize HUD
+            updateHUD();
+            
+            // Show welcome message
+            setTimeout(() => {
+                speak("Welcome to 3D Pong! Use your mouse to move the paddle.");
+            }, 1000);
+        }
+
+        // Update all HUD elements
+        function updateHUD() {
+            updateScore();
+            updateHealth();
+            updateStamina();
+            updateCurrency();
+            timeLimit.textContent = `Time: ${gameState.timeRemaining}`;
+            xpFill.style.width = `${(gameState.playerXP / (gameState.playerLevel * 100)) * 100}%`;
+            levelIndicator.textContent = `Level: ${gameState.playerLevel}`;
+        }
+
+        // Save game state
+        function saveGameState() {
+            localStorage.setItem('pongGameState', JSON.stringify(gameState));
+        }
+
+        // Save game state periodically
+        setInterval(saveGameState, 10000);
+
+        // Initialize the game when the page loads
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
